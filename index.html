@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xpander.ai · Sandbox Explorer</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<style>
+  :root {
+    --bg:#0b0d13; --panel:#141823; --panel-2:#1a1f2d; --border:#262c3d;
+    --text:#e4e7ef; --text-dim:#8891a8; --text-faint:#5c6479;
+    --accent:#7c9cff; --accent-dim:#4a5fb8;
+    --playbook:#6ee7b7; --dashboard:#fbbf24; --context:#f87171; --other:#a78bfa;
+    --code-bg:#0a0c12;
+    --err:#f87171;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  button{font-family:inherit}
+  input,select,button{color:inherit}
+
+  /* ---------------- Login screen ---------------- */
+  .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .login-card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:32px;box-shadow:0 20px 60px rgba(0,0,0,0.4)}
+  .login-brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+  .login-brand-icon{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#7c9cff,#a78bfa);display:flex;align-items:center;justify-content:center;font-size:20px}
+  .login h1{margin:0;font-size:20px;letter-spacing:-0.01em}
+  .login .sub{color:var(--text-dim);font-size:13px;margin-top:2px}
+  .login-lede{color:var(--text-dim);font-size:13px;line-height:1.55;margin:18px 0 20px}
+  .login label{display:block;font-size:12px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px}
+  .login input[type=password],.login input[type=text]{width:100%;padding:11px 12px;background:var(--code-bg);border:1px solid var(--border);color:var(--text);border-radius:8px;font-size:14px;outline:none;font-family:"SF Mono",Monaco,Consolas,monospace}
+  .login input[type=password]:focus,.login input[type=text]:focus{border-color:var(--accent-dim)}
+  .login-row{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:13px;color:var(--text-dim)}
+  .login-row input{accent-color:var(--accent)}
+  .login button.primary{width:100%;margin-top:18px;padding:11px 14px;background:var(--accent);color:#0b0d13;border:none;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;transition:background 0.1s}
+  .login button.primary:hover:not(:disabled){background:#93acff}
+  .login button.primary:disabled{opacity:0.6;cursor:not-allowed}
+  .login .disclaimer{margin-top:18px;padding:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text-dim);line-height:1.55}
+  .login .disclaimer strong{color:var(--text)}
+  .login-error{margin-top:12px;padding:10px 12px;background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);color:var(--err);border-radius:8px;font-size:12.5px}
+  .hidden{display:none !important}
+
+  /* ---------------- App ---------------- */
+  .app{display:grid;grid-template-columns:320px 1fr;height:100vh}
+
+  .sidebar{background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column}
+  .brand{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+  .brand-icon{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#7c9cff,#a78bfa);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+  .brand-text{flex:1;min-width:0}
+  .brand-title{font-weight:600;font-size:13.5px;letter-spacing:-0.01em}
+  .brand-sub{font-size:10.5px;color:var(--text-dim);margin-top:1px}
+  .logout-btn{background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}
+  .logout-btn:hover{color:var(--text);border-color:var(--text-faint)}
+
+  .agent-picker{padding:14px 16px;border-bottom:1px solid var(--border)}
+  .agent-picker label{display:block;font-size:10.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px}
+  .agent-picker select{width:100%;padding:8px 10px;background:var(--code-bg);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:13px;outline:none;cursor:pointer}
+  .agent-picker select:focus{border-color:var(--accent-dim)}
+  .agent-badge{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--text-dim)}
+  .agent-badge .dot{width:6px;height:6px;border-radius:50%;background:var(--playbook)}
+
+  .search{padding:10px 16px;border-bottom:1px solid var(--border)}
+  .search input{width:100%;padding:7px 10px;background:var(--code-bg);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:12.5px;outline:none}
+
+  .tree{flex:1;padding:6px 0;overflow-y:auto}
+  .group-header{padding:10px 16px 5px;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-faint);display:flex;justify-content:space-between;align-items:center}
+  .group-header .count{background:var(--panel-2);padding:2px 8px;border-radius:10px;font-size:10px;color:var(--text-dim)}
+
+  .file-item{padding:6px 16px 6px 30px;cursor:pointer;font-size:12.5px;display:flex;align-items:center;gap:8px;border-left:2px solid transparent;transition:background 0.1s}
+  .file-item:hover{background:var(--panel-2)}
+  .file-item.active{background:#1e2537;border-left-color:var(--accent)}
+  .file-item .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+  .file-item .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  .file-item .meta{font-size:10px;color:var(--text-faint);flex-shrink:0}
+  .dot.playbook{background:var(--playbook)}
+  .dot.dashboard{background:var(--dashboard)}
+  .dot.context{background:var(--context)}
+  .dot.other{background:var(--other)}
+
+  .empty-state{padding:20px 16px;color:var(--text-faint);font-size:12px;text-align:center}
+
+  .main{overflow:hidden;display:flex;flex-direction:column}
+  .toolbar{padding:12px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;background:var(--panel);min-height:56px;flex-wrap:wrap}
+  .crumbs{display:flex;align-items:center;gap:8px;font-size:13px;flex:1;min-width:0}
+  .crumb{color:var(--text-dim)}
+  .crumb.link{cursor:pointer}
+  .crumb.link:hover{color:var(--text);text-decoration:underline}
+  .crumb.active{color:var(--text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sep{color:var(--text-faint)}
+  .badge{padding:3px 9px;border-radius:10px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em}
+  .badge.playbook{background:rgba(110,231,183,0.15);color:var(--playbook)}
+  .badge.dashboard{background:rgba(251,191,36,0.15);color:var(--dashboard)}
+  .badge.context{background:rgba(248,113,113,0.15);color:var(--context)}
+  .badge.other{background:rgba(167,139,250,0.15);color:var(--other)}
+  .meta-chips{display:flex;gap:6px;font-size:11px;color:var(--text-dim)}
+  .meta-chips span{background:var(--panel-2);padding:3px 8px;border-radius:4px}
+
+  .content{flex:1;overflow-y:auto;padding:24px 32px}
+
+  /* Welcome / overview */
+  .welcome h1{margin:0 0 6px;font-size:22px;letter-spacing:-0.02em}
+  .welcome .lede{color:var(--text-dim);margin-bottom:22px;max-width:720px;line-height:1.5}
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:24px}
+  .kpi{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+  .kpi-num{font-size:24px;font-weight:600;letter-spacing:-0.02em}
+  .kpi-label{font-size:11.5px;color:var(--text-dim);margin-top:3px}
+  .kpi-bar{height:3px;margin-top:8px;border-radius:2px;background:var(--panel-2);overflow:hidden}
+  .kpi-bar > div{height:100%;border-radius:2px}
+
+  .cat-section{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+  .cat-section h2{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:10px}
+  .cat-section .dot{width:8px;height:8px;border-radius:50%}
+  .cat-section p{color:var(--text-dim);margin:0 0 12px;font-size:12.5px;line-height:1.55}
+  .cat-files{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px}
+  .cat-file{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:9px 11px;cursor:pointer;font-size:12.5px;transition:all 0.1s}
+  .cat-file:hover{border-color:var(--accent-dim);background:#1e2537}
+  .cat-file .fname{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cat-file .fmeta{font-size:10.5px;color:var(--text-faint);margin-top:2px}
+
+  /* Markdown */
+  .md{max-width:780px;line-height:1.65}
+  .md h1{font-size:24px;letter-spacing:-0.02em;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+  .md h2{font-size:17px;margin:26px 0 10px}
+  .md h3{font-size:14.5px;margin:22px 0 8px;color:var(--text-dim)}
+  .md p{margin:10px 0}
+  .md ul,.md ol{padding-left:22px;margin:10px 0}
+  .md li{margin:4px 0}
+  .md code{background:var(--code-bg);padding:2px 6px;border-radius:4px;font-size:12px;font-family:"SF Mono",Monaco,Consolas,monospace;color:#fbbf24}
+  .md pre{background:var(--code-bg);padding:14px;border-radius:8px;border:1px solid var(--border);overflow-x:auto}
+  .md pre code{background:transparent;color:var(--text);padding:0}
+  .md hr{border:none;border-top:1px solid var(--border);margin:20px 0}
+
+  .dash-frame{width:100%;height:calc(100vh - 110px);border:1px solid var(--border);border-radius:10px;background:white}
+
+  .ctx{display:grid;gap:16px;max-width:860px}
+  .ctx-info{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
+  .ctx-info h3{margin:0 0 6px;font-size:14px}
+  .ctx-info p{color:var(--text-dim);font-size:12.5px;line-height:1.55;margin:5px 0}
+  .ctx-viz{height:110px;background:var(--code-bg);border:1px solid var(--border);border-radius:8px;display:flex;align-items:end;padding:10px;gap:2px}
+  .ctx-viz .bar{flex:1;background:linear-gradient(180deg,#f87171,#c0423c);border-radius:2px 2px 0 0;min-height:3px;opacity:0.85}
+  .ctx-viz .bar:hover{opacity:1}
+  .ctx-preview{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:"SF Mono",Monaco,Consolas,monospace;font-size:10.5px;color:var(--text-dim);word-break:break-all;line-height:1.5;max-height:200px;overflow:hidden;position:relative}
+  .ctx-preview::after{content:"";position:absolute;bottom:0;left:0;right:0;height:50px;background:linear-gradient(180deg,transparent,var(--code-bg))}
+
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;vertical-align:middle}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .error-card{background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.3);color:var(--err);border-radius:10px;padding:16px;font-size:13px}
+  .error-card strong{display:block;margin-bottom:4px;color:#fca5a5}
+
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:5px}
+  ::-webkit-scrollbar-thumb:hover{background:#334055}
+</style>
+</head>
+<body>
+
+<!-- ========== LOGIN ========== -->
+<div class="login" id="login-view">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="login-brand-icon">&#128302;</div>
+      <div>
+        <h1>xpander Sandbox Explorer</h1>
+        <div class="sub">Live agent workspace viewer</div>
+      </div>
+    </div>
+    <p class="login-lede">
+      Paste your xpander.ai API key to browse the sandbox filesystem of any agent your key has access to —
+      playbooks, generated dashboards, and runtime state, rendered live from <code style="background:var(--code-bg);padding:1px 5px;border-radius:4px;font-size:12px">api.xpander.ai</code>.
+    </p>
+    <label for="api-key">x-api-key</label>
+    <input id="api-key" type="password" placeholder="xp_live_..." autocomplete="off" spellcheck="false">
+    <div class="login-row">
+      <input type="checkbox" id="remember"> <label for="remember" style="margin:0;text-transform:none;letter-spacing:0;font-size:12.5px">Remember on this device (localStorage)</label>
+    </div>
+    <button class="primary" id="login-btn" onclick="login()">Continue</button>
+    <div class="login-error hidden" id="login-error"></div>
+    <div class="disclaimer">
+      <strong>Privacy:</strong> Your key stays in this browser only. It's sent exclusively to <code style="background:transparent;padding:0;color:inherit">api.xpander.ai</code> over HTTPS.
+      This page has no backend and no analytics. Open DevTools &rarr; Network to verify.
+    </div>
+  </div>
+</div>
+
+<!-- ========== APP ========== -->
+<div class="app hidden" id="app-view">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">&#128302;</div>
+      <div class="brand-text">
+        <div class="brand-title">Sandbox Explorer</div>
+        <div class="brand-sub">xpander.ai &middot; live</div>
+      </div>
+      <button class="logout-btn" onclick="logout()">Sign out</button>
+    </div>
+    <div class="agent-picker">
+      <label for="agent-select">Agent</label>
+      <select id="agent-select" onchange="onAgentChange()"><option>Loading agents...</option></select>
+      <div class="agent-badge" id="agent-badge"></div>
+    </div>
+    <div class="search">
+      <input id="q" placeholder="Search files..." autocomplete="off" oninput="onSearch(this.value)">
+    </div>
+    <div class="tree" id="tree"><div class="empty-state">Select an agent to view its sandbox</div></div>
+  </aside>
+  <main class="main">
+    <div class="toolbar" id="toolbar">
+      <div class="crumbs" id="crumbs"><span class="crumb active">Sign in to begin</span></div>
+    </div>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<script>
+const API = 'https://api.xpander.ai';
+const STORAGE_KEY = 'xpander_api_key_v1';
+
+let state = {
+  apiKey: null,
+  agents: [],
+  selectedAgent: null,
+  files: [],
+  query: '',
+  selectedFile: null,
+};
+
+const $ = s => document.querySelector(s);
+
+function fmtBytes(n){
+  if(n<1024) return n+' B';
+  if(n<1024*1024) return (n/1024).toFixed(1)+' KB';
+  return (n/1024/1024).toFixed(2)+' MB';
+}
+
+function escapeHTML(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
+
+async function xpFetch(path, opts={}){
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: {
+      'x-api-key': state.apiKey,
+      'Content-Type': 'application/json',
+      ...(opts.headers || {}),
+    },
+  });
+  if(!res.ok){
+    const body = await res.text();
+    const err = new Error(`HTTP ${res.status}: ${body.slice(0,300)}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+/* ---------------- Auth flow ---------------- */
+
+async function login(){
+  const key = $('#api-key').value.trim();
+  if(!key){ showLoginError('Please paste an API key.'); return; }
+
+  $('#login-btn').disabled = true;
+  $('#login-btn').innerHTML = '<span class="spinner"></span> Verifying...';
+  hideLoginError();
+
+  state.apiKey = key;
+  try {
+    // Validate via GET /v1/agents (cheap, read-only)
+    const data = await xpFetch('/v1/agents?limit=200');
+    const agents = data.items || [];
+    if(!agents.length){
+      showLoginError('Key works, but no agents are accessible.');
+      $('#login-btn').disabled = false;
+      $('#login-btn').textContent = 'Continue';
+      return;
+    }
+    if($('#remember').checked){
+      localStorage.setItem(STORAGE_KEY, key);
+    } else {
+      sessionStorage.setItem(STORAGE_KEY, key);
+    }
+    state.agents = agents.sort((a,b) => (a.name||'').localeCompare(b.name||''));
+    enterApp();
+  } catch(e){
+    state.apiKey = null;
+    if(e.status === 401 || e.status === 403){
+      showLoginError('Invalid API key. Double-check and try again.');
+    } else {
+      showLoginError('Could not verify key: ' + e.message);
+    }
+    $('#login-btn').disabled = false;
+    $('#login-btn').textContent = 'Continue';
+  }
+}
+
+function showLoginError(msg){
+  const el = $('#login-error');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+function hideLoginError(){ $('#login-error').classList.add('hidden'); }
+
+function logout(){
+  localStorage.removeItem(STORAGE_KEY);
+  sessionStorage.removeItem(STORAGE_KEY);
+  state = { apiKey:null, agents:[], selectedAgent:null, files:[], query:'', selectedFile:null };
+  $('#app-view').classList.add('hidden');
+  $('#login-view').classList.remove('hidden');
+  $('#api-key').value = '';
+  $('#login-btn').disabled = false;
+  $('#login-btn').textContent = 'Continue';
+}
+
+async function tryAutoLogin(){
+  const key = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
+  if(!key) return;
+  state.apiKey = key;
+  try {
+    const data = await xpFetch('/v1/agents?limit=200');
+    state.agents = (data.items || []).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+    enterApp();
+  } catch(e){
+    state.apiKey = null;
+    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
+  }
+}
+
+/* ---------------- App ---------------- */
+
+function enterApp(){
+  $('#login-view').classList.add('hidden');
+  $('#app-view').classList.remove('hidden');
+  const sel = $('#agent-select');
+  sel.innerHTML = '<option value="">Select an agent...</option>' + state.agents.map(a =>
+    `<option value="${a.id}">${escapeHTML(a.name || a.id)}${a.model_name ? ' · '+escapeHTML(a.model_name) : ''}</option>`
+  ).join('');
+  renderWelcome();
+}
+
+function renderWelcome(){
+  $('#crumbs').innerHTML = '<span class="crumb active">Home</span>';
+  $('#content').innerHTML = `
+    <div class="welcome">
+      <h1>Welcome</h1>
+      <p class="lede">Signed in with your xpander.ai API key. Pick an agent from the dropdown on the left
+      to load its sandbox filesystem — the agent's persistent workspace where it stores playbooks,
+      generated dashboards, and runtime memory.</p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-num">${state.agents.length}</div>
+          <div class="kpi-label">Accessible agents</div>
+          <div class="kpi-bar"><div style="width:100%;background:var(--accent)"></div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num" style="color:var(--playbook)">${state.agents.filter(a=>a.status==='ACTIVE').length}</div>
+          <div class="kpi-label">Active</div>
+          <div class="kpi-bar"><div style="width:100%;background:var(--playbook)"></div></div>
+        </div>
+      </div>
+      <div class="cat-section">
+        <h2><span class="dot" style="background:var(--accent)"></span>How this works</h2>
+        <p>Each agent has an isolated workspace on xpander's infrastructure. This viewer calls
+        <code style="background:var(--code-bg);padding:1px 5px;border-radius:3px;font-size:11.5px">POST /v1/agents/&#123;id&#125;/workspace/glob</code> to list files and
+        <code style="background:var(--code-bg);padding:1px 5px;border-radius:3px;font-size:11.5px">POST /workspace/file_read</code> to fetch contents — all straight from your browser using your key.
+        Markdown playbooks render as formatted text, HTML dashboards render live in an iframe,
+        and opaque runtime files get a byte-frequency signature view.</p>
+      </div>
+    </div>`;
+}
+
+async function onAgentChange(){
+  const id = $('#agent-select').value;
+  if(!id){ state.selectedAgent=null; state.files=[]; state.selectedFile=null; renderWelcome(); renderTree(); $('#agent-badge').innerHTML=''; return; }
+  const agent = state.agents.find(a=>a.id===id);
+  state.selectedAgent = agent;
+  state.selectedFile = null;
+  $('#agent-badge').innerHTML = `<span class="dot"></span>${escapeHTML(agent.status||'')} &middot; ${escapeHTML(agent.type||'')} &middot; ${escapeHTML(agent.model_name||'')}`;
+  await loadSandbox(id);
+}
+
+async function loadSandbox(agentId){
+  $('#tree').innerHTML = '<div class="empty-state"><span class="spinner"></span>&nbsp;Loading files...</div>';
+  $('#crumbs').innerHTML = `<span class="crumb link" onclick="renderWelcome()">Home</span><span class="sep">/</span><span class="crumb active">${escapeHTML(state.selectedAgent.name)}</span>`;
+  $('#content').innerHTML = `<div style="color:var(--text-dim);padding:40px;text-align:center"><span class="spinner"></span><br><br>Fetching sandbox...</div>`;
+
+  try {
+    const res = await xpFetch(`/v1/agents/${agentId}/workspace/glob`, {
+      method: 'POST',
+      body: JSON.stringify({pattern:'**/*', max_results: 50000}),
+    });
+    const matches = res.matches || [];
+    state.files = matches.map(p => ({
+      path: p,
+      name: p.split('/').pop(),
+      dir: p.replace(/^\//,'').split('/').slice(0,-1).join('/') || '/',
+      category: categorize(p),
+    }));
+    renderTree();
+    renderAgentOverview();
+  } catch(e){
+    $('#tree').innerHTML = '';
+    $('#content').innerHTML = `<div class="error-card"><strong>Couldn't load sandbox</strong>${escapeHTML(e.message)}</div>`;
+  }
+}
+
+function categorize(path){
+  const lower = path.toLowerCase();
+  if(lower.includes('/playbook')) return 'playbook';
+  if(lower.endsWith('.md')) return 'playbook';
+  if(lower.endsWith('.html') || lower.endsWith('.htm')) return 'dashboard';
+  if(lower.includes('/context_optimization') || lower.endsWith('.xp')) return 'context';
+  return 'other';
+}
+
+function renderTree(){
+  const tree = $('#tree');
+  if(!state.files.length){
+    tree.innerHTML = '<div class="empty-state">This sandbox is empty.</div>';
+    return;
+  }
+  const groups = { playbook:[], dashboard:[], context:[], other:[] };
+  const q = state.query.toLowerCase();
+  for(const f of state.files){
+    if(q && !f.name.toLowerCase().includes(q) && !f.path.toLowerCase().includes(q)) continue;
+    groups[f.category].push(f);
+  }
+  const labels = { playbook:'Playbooks', dashboard:'Dashboards', context:'Runtime state', other:'Other' };
+  const html = [];
+  for(const k of ['playbook','dashboard','context','other']){
+    if(!groups[k].length) continue;
+    html.push(`<div class="group-header"><span>${labels[k]}</span><span class="count">${groups[k].length}</span></div>`);
+    for(const f of groups[k]){
+      const active = state.selectedFile === f.path ? ' active' : '';
+      html.push(`<div class="file-item${active}" onclick="selectFile('${encodeURIComponent(f.path)}')"><span class="dot ${f.category}"></span><span class="name">${escapeHTML(f.name)}</span></div>`);
+    }
+  }
+  tree.innerHTML = html.join('') || '<div class="empty-state">No matches.</div>';
+}
+
+function onSearch(v){ state.query = v; renderTree(); }
+
+function renderAgentOverview(){
+  const buckets = { playbook:[], dashboard:[], context:[], other:[] };
+  for(const f of state.files) buckets[f.category].push(f);
+  const labels = {
+    playbook: ['Playbooks', 'Markdown runbooks — the agent\'s learned investigation patterns.'],
+    dashboard: ['Dashboards', 'Generated HTML reports — click to render them live.'],
+    context: ['Runtime state', 'Opaque xpander runtime checkpoints (typically encrypted).'],
+    other: ['Other', 'Everything else the agent has written to disk.'],
+  };
+  const colors = { playbook:'var(--playbook)', dashboard:'var(--dashboard)', context:'var(--context)', other:'var(--other)' };
+
+  let sectionHtml = '';
+  for(const k of ['playbook','dashboard','context','other']){
+    if(!buckets[k].length) continue;
+    sectionHtml += `<div class="cat-section">
+      <h2><span class="dot" style="background:${colors[k]}"></span>${labels[k][0]} <span style="color:var(--text-faint);font-weight:400;margin-left:6px">${buckets[k].length}</span></h2>
+      <p>${labels[k][1]}</p>
+      <div class="cat-files">
+        ${buckets[k].map(f => `<div class="cat-file" onclick="selectFile('${encodeURIComponent(f.path)}')">
+          <div class="fname">${escapeHTML(f.name)}</div>
+          <div class="fmeta">${escapeHTML(f.dir)}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  const a = state.selectedAgent;
+  $('#content').innerHTML = `
+    <div class="welcome">
+      <h1>${escapeHTML(a.name)}</h1>
+      <p class="lede">${escapeHTML(a.description || 'No description set.')}</p>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-num">${state.files.length}</div><div class="kpi-label">Files in sandbox</div><div class="kpi-bar"><div style="width:100%;background:var(--accent)"></div></div></div>
+        <div class="kpi"><div class="kpi-num" style="color:var(--playbook)">${buckets.playbook.length}</div><div class="kpi-label">Playbooks</div><div class="kpi-bar"><div style="width:${state.files.length?buckets.playbook.length/state.files.length*100:0}%;background:var(--playbook)"></div></div></div>
+        <div class="kpi"><div class="kpi-num" style="color:var(--dashboard)">${buckets.dashboard.length}</div><div class="kpi-label">Dashboards</div><div class="kpi-bar"><div style="width:${state.files.length?buckets.dashboard.length/state.files.length*100:0}%;background:var(--dashboard)"></div></div></div>
+        <div class="kpi"><div class="kpi-num" style="color:var(--context)">${buckets.context.length}</div><div class="kpi-label">Runtime state</div><div class="kpi-bar"><div style="width:${state.files.length?buckets.context.length/state.files.length*100:0}%;background:var(--context)"></div></div></div>
+      </div>
+      ${sectionHtml}
+    </div>`;
+}
+
+async function selectFile(encodedPath){
+  const path = decodeURIComponent(encodedPath);
+  state.selectedFile = path;
+  renderTree();
+  const f = state.files.find(x=>x.path===path);
+  if(!f) return;
+
+  $('#crumbs').innerHTML = `
+    <span class="crumb link" onclick="renderWelcome()">Home</span>
+    <span class="sep">/</span>
+    <span class="crumb link" onclick="renderAgentOverview()">${escapeHTML(state.selectedAgent.name)}</span>
+    <span class="sep">/</span>
+    <span class="crumb active">${escapeHTML(f.name)}</span>
+    <span class="badge ${f.category}">${f.category}</span>`;
+
+  $('#content').innerHTML = `<div style="color:var(--text-dim);padding:40px;text-align:center"><span class="spinner"></span><br><br>Reading ${escapeHTML(f.name)}...</div>`;
+
+  try {
+    const body = await xpFetch(`/v1/agents/${state.selectedAgent.id}/workspace/file_read`, {
+      method:'POST',
+      body: JSON.stringify({path: path.replace(/^\//,'')}),
+    });
+    const content = body.content || '';
+
+    // Update toolbar with size
+    $('#crumbs').innerHTML += `<div class="meta-chips"><span>${fmtBytes(content.length)}</span><span>${body.lines_count || content.split('\n').length} lines</span></div>`;
+
+    if(f.category === 'playbook'){
+      $('#content').innerHTML = `<div class="md">${marked.parse(content)}</div>`;
+    } else if(f.category === 'dashboard'){
+      const iframe = document.createElement('iframe');
+      iframe.className = 'dash-frame';
+      iframe.srcdoc = content;
+      $('#content').innerHTML = '';
+      $('#content').appendChild(iframe);
+    } else if(f.category === 'context'){
+      const buckets = new Array(32).fill(0);
+      for(let i=0;i<content.length;i++) buckets[content.charCodeAt(i) % 32]++;
+      const maxB = Math.max(...buckets) || 1;
+      const bars = buckets.map(b => `<div class="bar" style="height:${(b/maxB)*100}%" title="${b}"></div>`).join('');
+      $('#content').innerHTML = `
+        <div class="ctx">
+          <div class="ctx-info">
+            <h3>Runtime context checkpoint</h3>
+            <p>Managed by the xpander agent runtime — one of ${state.files.filter(x=>x.category==='context').length} state snapshots in this sandbox.</p>
+            <p>Content is base64-encoded, almost certainly encrypted at rest. Not intended for direct reading.</p>
+          </div>
+          <div>
+            <h3 style="margin:0 0 8px;font-size:12.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.06em">Byte frequency signature</h3>
+            <div class="ctx-viz">${bars}</div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 8px;font-size:12.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.06em">Raw preview</h3>
+            <div class="ctx-preview">${escapeHTML(content.slice(0,1400))}</div>
+          </div>
+        </div>`;
+    } else {
+      $('#content').innerHTML = `<pre class="md"><code>${escapeHTML(content.slice(0,100000))}</code></pre>`;
+    }
+  } catch(e){
+    $('#content').innerHTML = `<div class="error-card"><strong>Couldn't read file</strong>${escapeHTML(e.message)}</div>`;
+  }
+}
+
+$('#api-key').addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
+tryAutoLogin();
+</script>
+</body>
+</html>
